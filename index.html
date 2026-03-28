@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+<html lang="gu">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Smart Shop - Features & UPI</title>
+    <style>
+        body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; display: flex; flex-wrap: wrap; gap: 25px; justify-content: center; background: #ececec; padding: 20px; }
+        .card { background: white; border-radius: 15px; width: 320px; padding: 20px; box-shadow: 0 10px 20px rgba(0,0,0,0.1); text-align: left; }
+        .product-img { width: 100%; height: 200px; object-fit: cover; border-radius: 10px; margin-bottom: 15px; }
+        h3 { margin: 10px 0; color: #333; text-align: center; }
+        .price { color: #27ae60; font-size: 24px; font-weight: bold; text-align: center; margin: 5px 0; }
+        .stock-info { font-weight: bold; color: #555; text-align: center; margin-bottom: 10px; }
+        
+        /* Features Style */
+        .features-list { margin: 15px 0; padding-left: 20px; font-size: 14px; color: #666; height: 100px; overflow-y: auto; }
+        .features-list li { margin-bottom: 5px; }
+
+        .qty-box { display: flex; align-items: center; justify-content: center; margin-bottom: 15px; gap: 10px; }
+        .qty-input { width: 60px; padding: 8px; border: 1px solid #ddd; border-radius: 5px; text-align: center; }
+        
+        .pay-btn { background: #ff9900; color: white; border: none; padding: 12px; border-radius: 8px; cursor: pointer; font-weight: bold; width: 100%; font-size: 16px; transition: 0.3s; }
+        .pay-btn:hover { background: #e68a00; }
+        .pay-btn:disabled { background: #ccc; cursor: not-allowed; }
+    </style>
+</head>
+<body>
+
+<div id="product-list">Producing Data Load Thai Rahyo Che...</div>
+
+<script>
+    // Tamari Apps Script ni URL ahi muko
+    const WEB_APP_URL = "https://script.google.com/macros/s/AKfycbyoU9GW3_ggdHxUMlq4j-O1_3IhhdcDEQBMsh_G-GG2Ej1vJCERxpI12R3hKN3BM7Wr/exec";
+
+    async function loadProducts() {
+        try {
+            const response = await fetch(WEB_APP_URL);
+            const products = await response.json();
+            const container = document.getElementById('product-list');
+            container.innerHTML = "";
+
+            products.forEach(p => {
+                // Features ne comma thi alag padi ne list banavvu
+                const featuresArray = p.Features.split(',');
+                let featuresHTML = "";
+                featuresArray.forEach(f => {
+                    featuresHTML += `<li>${f.trim()}</li>`;
+                });
+
+                const card = document.createElement('div');
+                card.className = 'card';
+                card.innerHTML = `
+                    <img src="${p.ImageURL}" class="product-img">
+                    <h3>${p.ProductName}</h3>
+                    <p class="price">₹${p.Price}</p>
+                    <p class="stock-info">Stock: <span id="stock-${p.row}">${p.Stock}</span> Pieces</p>
+                    
+                    <ul class="features-list">
+                        ${featuresHTML}
+                    </ul>
+
+                    <div class="qty-box">
+                        <label>Quantity:</label>
+                        <input type="number" id="qty-${p.row}" class="qty-input" value="1" min="1" max="${p.Stock}">
+                    </div>
+
+                    <button class="pay-btn" onclick="handlePayment('${p.ProductName}', ${p.Price}, '${p.UPI_ID}', ${p.row})" ${p.Stock <= 0 ? 'disabled' : ''}>
+                        ${p.Stock <= 0 ? 'Out of Stock' : 'UPI Payment Karo'}
+                    </button>
+                `;
+                container.appendChild(card);
+            });
+        } catch (error) {
+            document.getElementById('product-list').innerHTML = "Data load thava ma bhul thai chhe.";
+        }
+    }
+
+    async function handlePayment(name, price, upi, row) {
+        const qty = document.getElementById(`qty-${row}`).value;
+        const totalAmount = price * qty;
+        
+        // UPI Deep Link
+        const upiUrl = `upi://pay?pa=${upi}&pn=ITI 83-B Store&am=${totalAmount}&tn=Order_${name}_Qty_${qty}&cu=INR`;
+        
+        window.location.href = upiUrl;
+
+        // Payment pachi confirm kari ne stock update karvu
+        setTimeout(async () => {
+            if(confirm("Su tame payment safal rite kari didhu? Ha hoy to 'OK' dabo, jethi stock update thay.")) {
+                const res = await fetch(WEB_APP_URL, {
+                    method: "POST",
+                    body: JSON.stringify({ productName: name, quantity: qty })
+                });
+                const status = await res.text();
+                if(status === "Success") {
+                    alert("Order Confirm! Stock Update Thai Gayo.");
+                    loadProducts(); // Screen Refresh
+                }
+            }
+        }, 5000);
+    }
+
+    loadProducts();
+</script>
+</body>
+</html>
